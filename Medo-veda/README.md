@@ -153,8 +153,8 @@ Report rendering notes:
 ### 6.1 Clone
 
 ```bash
-git clone https://github.com/Dineshkumar2006471/Medo-veda.git
-cd Medo-veda
+git clone https://github.com/Neitikjangra/Medo_Veda.git
+cd Medo_Veda
 ```
 
 ### 6.2 Backend install and env
@@ -274,4 +274,4 @@ Recently stabilized areas:
 
 ## 11) License
 
-This repository is currently used for hackathon/academic and product prototyping workflows.
+This repository is currently used for Projects and product  workflows.
