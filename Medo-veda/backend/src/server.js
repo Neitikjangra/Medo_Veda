@@ -29,7 +29,7 @@ const storage = multer.diskStorage({
   }
 });
 
-const upload = multer({ 
+const upload = multer({
   storage: storage,
   limits: { fileSize: 25 * 1024 * 1024 } // 25MB limit (increased for 4K specimens)
 });
@@ -44,14 +44,19 @@ process.on('uncaughtException', (error) => {
 
 const app = express();
 
-// Middleware
+// Middleware — relax CSP/frameguard/COEP/CORP so SPA assets, fonts, and iframe preview work
 app.use(cors());
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: false,
+  frameguard: false,
+}));
 app.use(morgan('dev'));
 app.use(express.json({ limit: '25mb' })); // Increased for base64 image payloads
 app.use(express.urlencoded({ limit: '25mb', extended: true }));
 
-// Routes
+// API Routes
 app.post('/api/auth/register', register);
 app.post('/api/auth/login', login);
 app.post('/api/profile/setup', setupProfile);
@@ -66,11 +71,11 @@ app.post('/api/extract-image', upload.single('image'), extractImageText);
 app.post('/api/analyze', upload.single('image'), analyzeImage);
 
 // Health Check
-app.get('/', (req, res) => {
-  res.json({ 
-    message: 'Medo-Veda Clinical Backend is Active', 
+app.get('/api/health', (req, res) => {
+  res.json({
+    message: 'Medo-Veda Clinical Backend is Active',
     status: 'online',
-    timestamp: new Date() 
+    timestamp: new Date()
   });
 });
 
@@ -78,20 +83,42 @@ app.get('/health', (req, res) => {
   res.json({ status: 'OK', timestamp: new Date() });
 });
 
+// Serve built frontend SPA
+const frontendDistPath = path.join(__dirname, '../../frontend/dist');
+if (fs.existsSync(frontendDistPath)) {
+  app.use(express.static(frontendDistPath));
+
+  // Express 5 wildcard SPA fallback
+  app.get('/{*splat}', (req, res) => {
+    if (req.path.startsWith('/api/')) {
+      return res.status(404).json({ error: 'API route not found' });
+    }
+    res.sendFile(path.join(frontendDistPath, 'index.html'));
+  });
+} else {
+  app.get('/', (req, res) => {
+    res.json({
+      message: 'Medo-Veda Clinical Backend is Active (frontend build not found)',
+      status: 'online',
+      timestamp: new Date()
+    });
+  });
+}
+
 // Error Handling
 app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(500).json({ error: 'Something went wrong!' });
 });
 
-const PORT = process.env.PORT || 5000;
-const server = app.listen(PORT, () => {
-  console.log(`[CLINICAL SHIELD] Medo Veda Backend active on port ${PORT}`);
+const PORT = process.env.PORT || 3000;
+const server = app.listen(PORT, '0.0.0.0', () => {
+  console.log(`[CLINICAL SHIELD] Medo Veda active on http://0.0.0.0:${PORT}`);
   console.log(`[CLINICAL SHIELD] Route Registered: POST /api/analyze`);
 });
 
 // ENFORCE CLINICAL TIMEOUT (300s) - Prevents 504 Gateway/Socket timeouts during 9-agent sequence
-server.timeout = 300000; 
+server.timeout = 300000;
 server.keepAliveTimeout = 300000;
 server.headersTimeout = 305000; // Slightly more than keepAlive to allow safe cleanup
 

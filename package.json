@@ -1,0 +1,15 @@
+{
+  "name": "medo-veda-root",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "Medo-veda/frontend",
+    "Medo-veda/backend"
+  ],
+  "scripts": {
+    "build": "npm --prefix Medo-veda/frontend run build",
+    "build:frontend": "npm --prefix Medo-veda/frontend run build",
+    "start": "node Medo-veda/backend/src/server.js",
+    "dev": "npm --prefix Medo-veda/frontend run build && node Medo-veda/backend/src/server.js"
+  }
+}

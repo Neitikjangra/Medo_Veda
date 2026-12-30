@@ -19,7 +19,7 @@ const AuthPage = () => {
   // HEURISTIC WARMUP: Ping the backend health endpoint on mount to wake up 
   // serverless DB connections while the user starts typing.
   React.useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL || 'http://127.0.0.1:3001'}/health`)
+    fetch(`${import.meta.env.VITE_API_URL || ''}/health`)
       .then(() => console.log('[System] Pipeline Pre-warmed'))
       .catch(() => { });
   }, []);

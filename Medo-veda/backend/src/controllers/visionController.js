@@ -40,13 +40,20 @@ async function analyzeImage(req, res) {
 
       // Step 2.2: Launch Pipeline AND Cloudinary in Parallel
       // We don't wait for Cloudinary to START the pipeline.
-      const cloudinaryPromise = cloudinary.uploader.upload(filePath, {
-        folder: 'medo_veda_scans',
-        resource_type: 'image'
-      }).then(res => res.secure_url).catch(err => {
-        console.warn('[Vision Controller] Cloudinary sync failed:', err.message);
-        return null;
-      });
+      const hasCloudinary = Boolean(
+        process.env.CLOUDINARY_CLOUD_NAME &&
+        process.env.CLOUDINARY_API_KEY &&
+        process.env.CLOUDINARY_API_SECRET
+      );
+      const cloudinaryPromise = hasCloudinary
+        ? cloudinary.uploader.upload(filePath, {
+            folder: 'medo_veda_scans',
+            resource_type: 'image'
+          }).then(res => res.secure_url).catch(err => {
+            console.warn('[Vision Controller] Cloudinary sync failed:', err.message);
+            return null;
+          })
+        : Promise.resolve(null);
 
       // Pass the cloudinaryPromise (or just let the pipeline run and we'll attach the URL later)
       // Actually, performScanAnalysis expects imageUrl. We'll wait for Cloudinary 

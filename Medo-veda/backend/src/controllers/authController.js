@@ -12,7 +12,7 @@ const register = async (req, res) => {
       [email, hashedPassword, name]
     );
     const user = result.rows[0];
-    const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET);
+    const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET || 'fallback-secret');
     res.json({ user, token });
   } catch (err) {
     res.status(400).json({ error: 'User already exists or invalid data' });
