@@ -11,7 +11,8 @@ async function performScanAnalysis({ type, content, userId, imageUrl: imageUrlPr
   const isUUID = (str) => str && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(str);
 
   // 1. Generate Cache Key early (using content hash)
-  const contentHash = crypto.createHash('md5').update(content).digest('hex');
+  const safeContent = String(content || '');
+  const contentHash = crypto.createHash('md5').update(safeContent).digest('hex');
   const cacheKey = `scan:${userId}:${contentHash}`;
 
   // 2. Check Redis Cache First
@@ -22,6 +23,8 @@ async function performScanAnalysis({ type, content, userId, imageUrl: imageUrlPr
       success: true,
       scanId: cachedResult.id,
       analysis: typeof cachedResult.analysis_result === 'string' ? JSON.parse(cachedResult.analysis_result) : cachedResult.analysis_result,
+      productName: cachedResult.product_name,
+      imageUrl: cachedResult.input_image || null,
       cached: true
     };
   }
@@ -34,7 +37,7 @@ async function performScanAnalysis({ type, content, userId, imageUrl: imageUrlPr
     : Promise.resolve({});
 
   const pipelineResultPromise = runAnalysisPipeline(
-    { type, content, imageUrl: imageUrlPromise },
+    { type, content: safeContent, imageUrl: imageUrlPromise },
     personaPromise,
     scanId
   );
@@ -53,10 +56,11 @@ async function performScanAnalysis({ type, content, userId, imageUrl: imageUrlPr
     resolvedImagePromise
   ]);
 
-  // Inject resolved image URL back into the report for consistent frontend consumption
+  // Inject resolved image URL and input_method back into the report for consistent frontend consumption
   if (resolvedImageUrl) {
     report.imageUrl = resolvedImageUrl;
   }
+  report.input_method = type || 'text';
 
   const verdictLabel = (report.overallVerdict || 'limit').toLowerCase();
   const healthScore = report.healthImpact?.personalizedRiskScore || 50;

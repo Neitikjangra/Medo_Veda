@@ -67,8 +67,10 @@ const getDashboardSummary = async (req, res) => {
 
     try {
       const aiResponseRaw = await runNvidiaAgent(userPrompt, systemInstruction);
-      const parsed = extractJSON(aiResponseRaw);
-      if (parsed && parsed.insight) {
+      const parsed = (aiResponseRaw && typeof aiResponseRaw === 'object')
+        ? aiResponseRaw
+        : extractJSON(aiResponseRaw);
+      if (parsed && !parsed.error && parsed.insight) {
         aiInsight = parsed;
       }
     } catch (aiErr) {

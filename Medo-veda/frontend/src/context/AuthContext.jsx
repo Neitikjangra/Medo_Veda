@@ -11,10 +11,14 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const savedUser = localStorage.getItem('medo_veda_user');
     if (savedUser) {
-      const parsedUser = JSON.parse(savedUser);
-      setUser(parsedUser);
-      if (parsedUser.token) {
-        axios.defaults.headers.common['Authorization'] = `Bearer ${parsedUser.token}`;
+      try {
+        const parsedUser = JSON.parse(savedUser);
+        setUser(parsedUser);
+        if (parsedUser?.token) {
+          axios.defaults.headers.common['Authorization'] = `Bearer ${parsedUser.token}`;
+        }
+      } catch {
+        localStorage.removeItem('medo_veda_user');
       }
     }
     setLoading(false);
@@ -100,9 +104,12 @@ export const AuthProvider = ({ children }) => {
   };
 
   const updateUser = (updates) => {
-    const updatedUser = { ...user, ...updates };
-    setUser(updatedUser);
-    localStorage.setItem('medo_veda_user', JSON.stringify(updatedUser));
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updatedUser = { ...prev, ...updates };
+      localStorage.setItem('medo_veda_user', JSON.stringify(updatedUser));
+      return updatedUser;
+    });
   };
 
   const logout = () => {

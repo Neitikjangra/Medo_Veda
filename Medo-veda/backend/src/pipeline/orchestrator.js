@@ -90,12 +90,31 @@ async function runAnalysisPipeline(inputData, userProfile, scanId = null) {
       updateStatus(1, 'Reading product label...');
       const w1Start = Date.now();
 
-      const [persona, discoveryResult] = await Promise.all([
-        safeAgentCall(() => analyzePersona(userProfile, { modelType: 'agility' }), 'PersonaAgent', { personaType: 'General' }, 15000),
+      // Ensure userProfile promise is resolved before passing to PersonaAgent
+      const resolvedUserProfile = (userProfile && typeof userProfile.then === 'function')
+        ? await userProfile.catch(() => ({}))
+        : (userProfile || {});
+
+      const parseTextInput = (rawText = '') => {
+        const text = String(rawText || '');
+        const nameMatch = text.match(/PRODUCT_NAME:\s*(.+)/i) || text.match(/PRODUCT:\s*([^|\n]+)/i);
+        const ingMatch = text.match(/INGREDIENTS_LIST:\s*([\s\S]*?)(?:\nRAW_EXTRACTION_CONTEXT:|$)/i)
+          || text.match(/INGREDIENTS:\s*([\s\S]+)/i);
+        return {
+          productName: nameMatch ? nameMatch[1].trim() : text.split('\n')[0].trim().slice(0, 120) || 'Unknown Product',
+          ingredients: ingMatch ? ingMatch[1].trim() : '',
+        };
+      };
+
+      const parsedFallback = !isImage ? parseTextInput(inputData.content) : null;
+
+      const [rawPersona, discoveryResult] = await Promise.all([
+        safeAgentCall(() => analyzePersona(resolvedUserProfile, { modelType: 'agility' }), 'PersonaAgent', { personaType: 'General' }, 15000),
         isImage
           ? safeAgentCall(() => processProductImage(inputData.content), 'VisionService', { living_being: false, category: 'Food', structured: {} }, 30000)
-          : safeAgentCall(() => analyzeProduct(inputData.content, { modelType: 'agility' }), 'ProductAgent', { productName: inputData.content }, 15000)
+          : safeAgentCall(() => analyzeProduct(inputData.content, { modelType: 'agility' }), 'ProductAgent', parsedFallback || { productName: inputData.content }, 15000)
       ]);
+      const persona = (rawPersona && !rawPersona.error) ? rawPersona : { personaType: 'General Adult', highRiskIngredients: [], relevantClaimCategories: [], personalizationLens: 'General wellness and nutritional balance.', isDefault: true };
 
       console.log(`[WAVE 1] ${((Date.now() - w1Start) / 1000).toFixed(1)}s`);
 
@@ -120,21 +139,25 @@ async function runAnalysisPipeline(inputData, userProfile, scanId = null) {
         return values.every(v => v === 0 || v === null || v === undefined);
       };
 
-      // Build product data from vision extraction
+      // Build product data from vision extraction or text extraction (ignoring LLM error objects)
+      const safeDiscovery = (discoveryResult && !discoveryResult.error) ? discoveryResult : {};
       let product = isImage ? {
-        productName: discoveryResult.structured?.product_name || discoveryResult.structured?.productName || "Unknown Product",
-        brand: discoveryResult.structured?.brand || null,
-        ingredients: discoveryResult.structured?.ingredients || "",
-        nutrition: discoveryResult.structured?.nutrition || null,
-        marketingClaims: discoveryResult.structured?.marketing_claims || [],
-        imageUrl: inputData.imageUrl || discoveryResult.image_url || null,
-        needsResearch: discoveryResult.needs_research ||
-          (!discoveryResult.structured?.ingredients) ||
-          isMostlyNull(discoveryResult.structured?.nutrition)
+        productName: safeDiscovery.structured?.product_name || safeDiscovery.structured?.productName || "Unknown Product",
+        brand: safeDiscovery.structured?.brand || null,
+        ingredients: safeDiscovery.structured?.ingredients || "",
+        nutrition: safeDiscovery.structured?.nutrition || null,
+        marketingClaims: safeDiscovery.structured?.marketing_claims || [],
+        imageUrl: inputData.imageUrl || safeDiscovery.image_url || null,
+        needsResearch: Boolean(safeDiscovery.needs_research) ||
+          (!safeDiscovery.structured?.ingredients) ||
+          isMostlyNull(safeDiscovery.structured?.nutrition)
       } : {
-        ...discoveryResult,
-        productName: discoveryResult.productName || "Unknown Product",
-        needsResearch: (!discoveryResult.ingredients) || isMostlyNull(discoveryResult.nutrition)
+        ...safeDiscovery,
+        productName: safeDiscovery.productName || parsedFallback?.productName || "Unknown Product",
+        ingredients: safeDiscovery.ingredients || parsedFallback?.ingredients || "",
+        marketingClaims: Array.isArray(safeDiscovery.marketingClaims) ? safeDiscovery.marketingClaims : [],
+        nutrition: safeDiscovery.nutrition || null,
+        needsResearch: (!(safeDiscovery.ingredients || parsedFallback?.ingredients)) || isMostlyNull(safeDiscovery.nutrition)
       };
 
       console.log(`[Pipeline] Product: "${product.productName}", Ingredients: ${product.ingredients?.length || 0} chars, Claims: ${product.marketingClaims?.length || 0}`);
@@ -152,7 +175,7 @@ async function runAnalysisPipeline(inputData, userProfile, scanId = null) {
 
       // Kick off Research early if vision extraction was poor
       const researchPromise = product.needsResearch
-        ? safeAgentCall(() => researchProductIngredients(researchQueryName, discoveryResult.category || 'Food'), 'ResearchAgent', null, 15000)
+        ? safeAgentCall(() => researchProductIngredients(researchQueryName, safeDiscovery.category || 'Food'), 'ResearchAgent', null, 15000)
         : Promise.resolve(null);
 
       const [ingredientsData, claimsData, researchData] = await Promise.all([
@@ -165,6 +188,9 @@ async function runAnalysisPipeline(inputData, userProfile, scanId = null) {
 
       // Merge Research if vision extraction was incomplete
       let finalIngredients = Array.isArray(ingredientsData) ? ingredientsData : [];
+      if (finalIngredients.length === 0 && product.ingredients) {
+        finalIngredients = buildFallbackIngredientRows(product.ingredients);
+      }
       if (researchData && !researchData.error) {
         if (researchData.guessed_ingredients && (!product.ingredients || product.ingredients.length < 10)) {
           product.ingredients = researchData.guessed_ingredients;

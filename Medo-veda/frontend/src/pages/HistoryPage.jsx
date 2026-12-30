@@ -12,8 +12,17 @@ const HistoryPage = () => {
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
 
+  const parseAnalysis = (scan) => {
+    if (!scan) return {};
+    if (typeof scan.analysis_result === 'string') {
+      try { return JSON.parse(scan.analysis_result) || {}; } catch { return {}; }
+    }
+    return scan.analysis_result || {};
+  };
+
   const normalizeVerdict = (scan) => {
-    const rawVerdict = (scan?.overall_verdict || scan?.analysis_result?.overallVerdict || '')
+    const analysis = parseAnalysis(scan);
+    const rawVerdict = (scan?.overall_verdict || analysis?.overallVerdict || '')
       .toString()
       .trim()
       .toLowerCase();
@@ -33,12 +42,13 @@ const HistoryPage = () => {
     const normalizedVerdict = normalizeVerdict(scan);
     const searchValue = searchTerm.trim().toLowerCase();
 
+    const analysis = parseAnalysis(scan);
     const matchesFilter = activeFilter === 'all' || normalizedVerdict === activeFilter;
-    const ingredientText = (scan.analysis_result?.ingredients || [])
+    const ingredientText = (analysis?.ingredients || [])
       .map((ingredient) => ingredient?.name || '')
       .join(' ')
       .toLowerCase();
-    const summaryText = (scan.analysis_result?.healthImpact?.personalizedSummary || '').toLowerCase();
+    const summaryText = (analysis?.healthImpact?.personalizedSummary || analysis?.healthImpact?.verdictReasoning || '').toLowerCase();
     const productText = (scan.product_name || '').toLowerCase();
 
     const matchesSearch =
@@ -194,7 +204,7 @@ const HistoryPage = () => {
                   key={scan.id}
                   to={`/analysis/${scan.id}`}
                   state={{
-                    analysis: scan.analysis_result,
+                    analysis: parseAnalysis(scan),
                     productName: scan.product_name,
                     imageUrl: scan.input_image
                   }}
@@ -222,24 +232,24 @@ const HistoryPage = () => {
                       </div>
                       <div>
                         <h3 className="text-lg font-black text-[#141d1c] tracking-tight mb-0.5 line-clamp-1 max-w-full sm:max-w-[200px]">
-                          {scan.product_name || `${scan.input_method.toUpperCase()} SCAN`}
+                          {scan.product_name || `${String(scan.input_method || 'text').toUpperCase()} SCAN`}
                         </h3>
                         <p className="text-[10px] text-[#005144] font-bold uppercase tracking-widest">
-                          ID: {scan.id.slice(0, 8)} | {scan.input_method.toUpperCase()}
+                          ID: {String(scan.id || '').slice(0, 8)} | {String(scan.input_method || 'text').toUpperCase()}
                         </p>
                       </div>
                     </div>
 
                     <p className="text-sm text-[#3e4946] line-clamp-3 leading-relaxed mb-6">
-                      {scan.analysis_result?.healthImpact?.personalizedSummary || scan.analysis_result?.adviceCard?.primaryAdvice || "Clinical assessment completed via 9-agent pipeline."}
+                      {parseAnalysis(scan)?.healthImpact?.personalizedSummary || parseAnalysis(scan)?.adviceCard?.primaryAdvice || "Clinical assessment completed via 9-agent pipeline."}
                     </p>
                   </div>
 
                   <div className="flex items-center justify-between pt-6 border-t border-[#005144]/5">
-                    <div className="flex -space-x-3">
-                      {[1, 2, 3].map(j => (
-                        <div key={j} className="w-7 h-7 rounded-full border-2 border-white bg-emerald-50 overflow-hidden">
-                          <img src={`https://i.pravatar.cc/100?u=${scan.id}${j}`} alt="agent" className="w-full h-full object-cover opacity-80" />
+                    <div className="flex -space-x-2">
+                      {['biotech', 'verified', 'clinical_notes'].map((iconName) => (
+                        <div key={iconName} className="w-7 h-7 rounded-full border-2 border-white bg-emerald-50 flex items-center justify-center text-[#005144]">
+                          <span className="material-symbols-outlined text-[14px]">{iconName}</span>
                         </div>
                       ))}
                     </div>

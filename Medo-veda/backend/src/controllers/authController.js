@@ -4,24 +4,37 @@ const jwt = require('jsonwebtoken');
 const { query } = require('../db/pool');
 
 const register = async (req, res) => {
-  const { email, password, name } = req.body;
+  const { email, password, name } = req.body || {};
+  if (!email || !password || !name) {
+    return res.status(400).json({ error: 'Name, email, and password are required.' });
+  }
   try {
     const hashedPassword = await bcrypt.hash(password, 8); // Reduced to 8 rounds for 4x faster auth while maintaining security
     const result = await query(
       'INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3) RETURNING id, email, name',
-      [email, hashedPassword, name]
+      [String(email).trim(), hashedPassword, String(name).trim()]
     );
     const user = result.rows[0];
+    if (!user) {
+      return res.status(500).json({ error: 'Failed to create account.' });
+    }
     const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET || 'fallback-secret');
     res.json({ user, token });
   } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'An account with this email already exists.' });
+    }
+    console.error('[Auth] Registration error:', err.message);
     res.status(400).json({ error: 'User already exists or invalid data' });
   }
 };
 
 const login = async (req, res) => {
   const startTime = Date.now();
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required.' });
+  }
   console.log(`[Auth] Login attempt for: ${email}`); // Masked password for security
 
   // Developer Bypass for rapid testing

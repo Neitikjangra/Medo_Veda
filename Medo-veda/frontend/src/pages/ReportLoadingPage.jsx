@@ -45,7 +45,10 @@ const ReportLoadingPage = () => {
 
           // Fetch final result
           const resultRes = await axios.get(`${API_URL}/api/scan/result/${scanId}`);
-          const finalData = resultRes.data.data;
+          const finalData = resultRes.data?.data;
+          if (!finalData) {
+            throw new Error('Analysis result could not be retrieved.');
+          }
 
           // Hydrate Storage for refresh resilience
           localStorage.setItem(`scan_session_${scanId}`, JSON.stringify({
@@ -148,7 +151,7 @@ const ReportLoadingPage = () => {
           <motion.div 
             className="absolute top-1/2 left-0 h-1 bg-primary -translate-y-1/2 -z-10 shadow-[0_0_15px_rgba(0,163,142,0.5)]"
             initial={{ width: '0%' }}
-            animate={{ width: `${(status.step / 9) * 100}%` }}
+            animate={{ width: `${Math.min(100, Math.max(0, ((status.step || 0) / 9) * 100))}%` }}
           />
           
           {progressSteps.map((step) => (

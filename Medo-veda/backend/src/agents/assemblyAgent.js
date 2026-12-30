@@ -20,17 +20,24 @@ function assembleReport(data) {
   // Pass through guideline as-is — never inject generic fallback text
   const formatGuideline = (g) => g || '';
 
+  const normalizeScore = (val, fallback = 75) => {
+    let score = Number(val);
+    if (!Number.isFinite(score) || score <= 0) score = fallback;
+    if (score > 0 && score <= 1) score = Math.round(score * 100);
+    return Math.min(100, Math.max(0, Math.round(score)));
+  };
+
+  const normalizedConfidence = isNA ? 0 : normalizeScore(verdict?.confidenceScore, 75);
+  const safePersona = persona && !persona.error ? persona : {};
+  const safeVerdict = verdict && !verdict.error ? verdict : {};
+
   // Final Schema Synthesis — Targeting AnalysisReport.jsx
   return {
     productName: isNA ? "N/A" : (product.productName || "Product Name Not Detected"),
     brand: isNA ? "N/A" : (product.brand || null),
     imageUrl: product.imageUrl || null,
-    confidenceScore: isNA ? 0 : (() => {
-      let score = verdict?.confidenceScore || 75;
-      if (score > 0 && score <= 1) score = Math.round(score * 100);
-      return score;
-    })(),
-    overallVerdict: isNA ? "N/A" : (verdict?.overallVerdict || "limit").toLowerCase(),
+    confidenceScore: normalizedConfidence,
+    overallVerdict: isNA ? "N/A" : (safeVerdict?.overallVerdict || "limit").toLowerCase(),
 
     nutrition: {
       calories: isNA ? "N/A" : (product.nutrition?.calories ?? "—"),
@@ -64,18 +71,18 @@ function assembleReport(data) {
     },
 
     healthImpact: {
-      dailyConsumptionImpact: isNA ? "N/A" : (persona?.dailyConsumption?.impact || "Clinical profile pending."),
-      impactLabel: isNA ? "N/A" : (persona?.dailyConsumption?.impactLabel || "Daily Impact:"),
-      impactValue: isNA ? "N/A" : (persona?.dailyConsumption?.impactValue || "Moderate"),
+      dailyConsumptionImpact: isNA ? "N/A" : (safePersona?.dailyConsumption?.impact || "Clinical profile pending."),
+      impactLabel: isNA ? "N/A" : (safePersona?.dailyConsumption?.impactLabel || "Daily Impact:"),
+      impactValue: isNA ? "N/A" : (safePersona?.dailyConsumption?.impactValue || "Moderate"),
       shortTermEffect: isNA
         ? "N/A"
-        : (persona?.dailyConsumption?.shortTermEffect || persona?.dailyConsumption?.warnings?.[0] || "Short-term effect depends on portion size and existing health conditions."),
+        : (safePersona?.dailyConsumption?.shortTermEffect || safePersona?.dailyConsumption?.warnings?.[0] || "Short-term effect depends on portion size and existing health conditions."),
       longTermEffect: isNA
         ? "N/A"
-        : (persona?.dailyConsumption?.longTermEffect || persona?.dailyConsumption?.warnings?.[1] || "Long-term overuse may elevate cumulative metabolic and cardiovascular risk."),
-      personalizedRiskScore: isNA ? 0 : (verdict?.confidenceScore || 50),
-      verdictReasoning: isNA ? "Specimen not suitable for consumption." : (persona?.dailyConsumption?.headline || "Based on clinical ingredient audit."),
-      warnings: isNA ? ["Non-edible specimen"] : (persona?.dailyConsumption?.warnings || ["Standard moderation advised."])
+        : (safePersona?.dailyConsumption?.longTermEffect || safePersona?.dailyConsumption?.warnings?.[1] || "Long-term overuse may elevate cumulative metabolic and cardiovascular risk."),
+      personalizedRiskScore: isNA ? 0 : normalizedConfidence,
+      verdictReasoning: isNA ? "Specimen not suitable for consumption." : (safePersona?.dailyConsumption?.headline || "Based on clinical ingredient audit."),
+      warnings: isNA ? ["Non-edible specimen"] : (safePersona?.dailyConsumption?.warnings || ["Standard moderation advised."])
     },
 
     adviceCard: {

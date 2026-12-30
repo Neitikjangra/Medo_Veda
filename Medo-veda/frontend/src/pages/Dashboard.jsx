@@ -95,7 +95,7 @@ const Dashboard = () => {
           setRealScans(scansRes.data);
           
           // If we have actual dashboard summary data, use it
-          if (summaryRes.data && summaryRes.data.healthScore) {
+          if (summaryRes.data && typeof summaryRes.data.healthScore === 'number') {
             setDashboardData(summaryRes.data);
             setHasData(true);
           } else if (scansRes.data.length > 0) {
@@ -266,15 +266,15 @@ const Dashboard = () => {
             <div className="flex flex-col md:flex-row items-center justify-around py-4 lg:py-8 gap-8 lg:gap-12">
               {/* Donut Chart */}
               <div className="relative w-40 h-40 lg:w-52 lg:h-52 flex items-center justify-center">
-                <svg className="w-full h-full transform -rotate-90">
-                  <circle className="text-surface-container" cx="50%" cy="50%" fill="transparent" r="44%" stroke="currentColor" strokeWidth="12" />
+                <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                  <circle className="text-surface-container" cx="50" cy="50" fill="transparent" r="44" stroke="currentColor" strokeWidth="8" />
                   <circle 
                     className="transition-all duration-1000 ease-out" 
-                    cx="50%" cy="50%" fill="transparent" r="44%" 
-                    stroke={dashboardData.aiInsight.scoreColor} 
-                    strokeWidth="12" 
-                    strokeDasharray="276" 
-                    strokeDashoffset={276 - (276 * dashboardData.healthScore / 100)} 
+                    cx="50" cy="50" fill="transparent" r="44" 
+                    stroke={dashboardData.aiInsight?.scoreColor || '#006b5b'} 
+                    strokeWidth="8" 
+                    strokeDasharray="276.46" 
+                    strokeDashoffset={276.46 - (276.46 * Math.min(100, Math.max(0, Number(dashboardData.healthScore) || 0)) / 100)} 
                     strokeLinecap="round" 
                   />
                 </svg>
@@ -337,7 +337,7 @@ const Dashboard = () => {
                       key={scan.id} 
                       to={`/analysis/${scan.id}`} 
                       state={{ 
-                        analysis: typeof scan.analysis_result === 'string' ? JSON.parse(scan.analysis_result) : scan.analysis_result,
+                        analysis: parseAnalysis(scan),
                         productName: scan.product_name,
                         imageUrl: scan.input_image 
                       }}
@@ -454,7 +454,7 @@ const Dashboard = () => {
             <img
               alt="Lab High-Tech"
               className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuBIos4esTp37xO0Wfv0t8etjrXGFuF-XTRhKjbxLeK7e3ZKQPV2WA2LcYuuvZr9ubIwraAWCnxastTSnztCpRFOVZYV4Vv6BMygPsPgm2clHru-QDmRPXLkmr9Smlwd5jSMlhXtSR97Fgo0kwjChZAW6vWmU7YmLhjvJXSGgumGUg_f9hwE9NItScnraH3MxuQBe6JCv0cm0JBX8m6_UlyN8CZbuAxZIHDIeL4WWP_MnoWJ8y8IJeL76SKUV-SA07Nu7gkcf5sEG0Y"
+              src="/images/lab.png"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-primary/90 to-transparent"></div>
             <div className="relative z-10">

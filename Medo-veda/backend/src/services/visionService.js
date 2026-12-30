@@ -130,6 +130,18 @@ ${outputInstruction}`;
     console.log('[Vision Service] Extracted ingredients length:', result?.ingredients?.length || 0);
     console.log('[Vision Service] Extracted claims:', result?.marketing_claims);
 
+    if (!result || result.error) {
+      return {
+        living_being: false,
+        category: 'Food',
+        needs_research: true,
+        raw: '',
+        structured: { product_name: "Extraction Failed", ingredients: "" },
+        image_url: isUrl ? imageInput : null,
+        error: result?.message || 'Vision extraction unavailable'
+      };
+    }
+
     if (result?.living_being || result?.category === 'Non-Food') {
       return {
         living_being: true,

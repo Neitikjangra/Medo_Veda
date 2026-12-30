@@ -58,7 +58,11 @@ const LandingPage = () => {
                 <span className="material-symbols-outlined text-xl">qr_code_scanner</span>
                 <span>{user ? "Go to Scan Lab" : "Get Started"}</span>
               </Link>
-              <button className="flex items-center justify-center space-x-3 bg-white text-primary border border-primary/10 px-6 md:px-10 py-3.5 md:py-5 rounded-full font-bold text-sm md:text-lg hover:bg-emerald-50 transition-all min-h-[44px]">
+              <button
+                type="button"
+                onClick={() => document.getElementById('science')?.scrollIntoView({ behavior: 'smooth' })}
+                className="flex items-center justify-center space-x-3 bg-white text-primary border border-primary/10 px-6 md:px-10 py-3.5 md:py-5 rounded-full font-bold text-sm md:text-lg hover:bg-emerald-50 transition-all min-h-[44px]"
+              >
                 <span>Explore Science</span>
               </button>
             </div>
@@ -234,7 +238,7 @@ const LandingPage = () => {
         </section>
 
         {/* 3-Card Grid: Clinical Standards */}
-        <section className="reveal reveal-up py-12 md:py-20 bg-[#F2FCF9]/50 active" ref={addToRefs} style={{ width: '100%', overflowX: 'hidden' }}>
+        <section id="science" className="reveal reveal-up py-12 md:py-20 bg-[#F2FCF9]/50 active" ref={addToRefs} style={{ width: '100%', overflowX: 'hidden' }}>
           <div className="mx-auto px-4 sm:px-6" style={{ maxWidth: '80rem' }}>
             <div className="text-center mb-10 md:mb-16">
               <span className="text-primary font-bold text-xs uppercase tracking-[0.2em] md:tracking-[0.3em]">Scientific Rigor</span>

@@ -29,7 +29,7 @@ const getProfile = async (req, res) => {
   const { userId } = req.params;
   try {
     const result = await query('SELECT * FROM personas WHERE user_id = $1', [userId]);
-    res.json({ persona: result.rows[0] });
+    res.json({ persona: result.rows[0] || null });
   } catch (err) {
     res.status(500).json({ error: 'Server error fetching persona' });
   }

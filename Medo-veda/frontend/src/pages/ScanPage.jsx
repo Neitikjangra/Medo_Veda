@@ -24,9 +24,11 @@ const ScanPage = () => {
   const compressImage = (file) => {
     return new Promise((resolve) => {
       const reader = new FileReader();
+      reader.onerror = () => resolve(file);
       reader.readAsDataURL(file);
       reader.onload = (event) => {
         const img = new Image();
+        img.onerror = () => resolve(file);
         img.src = event.target.result;
         img.onload = () => {
           const canvas = document.createElement('canvas');
@@ -51,6 +53,7 @@ const ScanPage = () => {
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, width, height);
           canvas.toBlob((blob) => {
+            if (!blob) return resolve(file);
             // Return compressed jpeg
             resolve(new File([blob], file.name.replace(/\.[^/.]+$/, "") + ".jpg", { type: 'image/jpeg' }));
           }, 'image/jpeg', 0.8);
@@ -64,7 +67,7 @@ const ScanPage = () => {
     if (!file) return;
 
     setIsAnalyzing(true);
-    setAnalysisStatus('Uploading Specimen to Cloudinary...');
+    setAnalysisStatus('Analyzing Product Label...');
     const loadingToast = toast.loading('Initializing Clinical Pipeline...');
     
     try {
@@ -180,13 +183,15 @@ const ScanPage = () => {
         timeout: 60000 
       });
 
-      if (res.data.success) {
+      if (res.data?.success && res.data?.scanId) {
         const { scanId } = res.data;
         toast.success('Clinical session initialized...', { id: analysisToast });
         
         navigate(`/scan/loading/${scanId}`, {
           state: { isGuest: !user }
         });
+      } else {
+        throw new Error(res.data?.error || 'Failed to initialize scan session.');
       }
 
     } catch (err) {
@@ -320,7 +325,7 @@ const ScanPage = () => {
                       <span className="material-symbols-outlined text-[40px] text-secondary-fixed-dim">upload_file</span>
                     </div>
                     <h3 className="text-2xl font-bold mb-2">Drop Clinical Scans</h3>
-                    <p className="opacity-60 text-sm max-w-xs">Supports PDF, JPG, PNG. Tap here to Upload Sample.</p>
+                    <p className="opacity-60 text-sm max-w-xs">Supports JPG, PNG, WEBP. Tap here to Upload Sample.</p>
                   </div>
                 )}
 

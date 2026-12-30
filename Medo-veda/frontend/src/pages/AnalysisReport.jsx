@@ -19,10 +19,12 @@ const AnalysisReport = () => {
   const [loading, setLoading] = useState(true);
   const [showAllIngredients, setShowAllIngredients] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
   const reportRef = useRef(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    setImageFailed(false);
 
     if (location.state?.analysis) {
       setReport(location.state.analysis);
@@ -30,12 +32,37 @@ const AnalysisReport = () => {
       return;
     }
 
+    const hydrateFromStorage = () => {
+      try {
+        const cached = localStorage.getItem(`scan_session_${id}`);
+        if (!cached) return null;
+        const parsed = JSON.parse(cached);
+        const analysis = parsed?.analysis_result;
+        if (analysis && typeof analysis === 'object') {
+          return {
+            ...analysis,
+            productName: analysis.productName || parsed.product_name,
+            input_image: analysis.input_image || parsed.input_image || null,
+          };
+        }
+      } catch {
+        // Ignore corrupted session cache
+      }
+      return null;
+    };
+
     const fetchReport = async () => {
       try {
         const res = await axios.get(`${API_URL}/api/scans/id/${id}`);
         // Support direct objects, DB search records (analysis_result), and runtime status tracking (analysis)
         const data = res.data.data || res.data;
-        const mainReport = data.analysis_result || data.analysis || data;
+        const rawMain = data.analysis_result || data.analysis || data;
+        const mainReport = rawMain && typeof rawMain === 'object' ? { ...rawMain } : null;
+
+        if (!mainReport) {
+          setReport(hydrateFromStorage());
+          return;
+        }
 
         // Inject image URL from DB row into the report object
         if (data.input_image) {
@@ -50,9 +77,10 @@ const AnalysisReport = () => {
         }
 
         setReport(mainReport);
-        setLoading(false);
       } catch (err) {
         console.error('Report retrieval error:', err);
+        setReport(hydrateFromStorage());
+      } finally {
         setLoading(false);
       }
     };
@@ -207,15 +235,12 @@ const AnalysisReport = () => {
         {/* SECTION 1: Product Header Card (Horizontal Mobile Optimized) */}
         <div className="bg-white rounded-3xl border border-slate-100 p-4 sm:p-6 flex flex-row gap-4 sm:gap-6 items-start relative overflow-hidden shadow-sm">
           <div className="w-24 sm:w-32 h-24 sm:h-32 bg-slate-50 rounded-2xl flex-shrink-0 overflow-hidden border border-slate-100 flex items-center justify-center">
-            {imageUrl ? (
+            {imageUrl && !imageFailed ? (
               <img
                 src={imageUrl}
                 alt={productName}
                 className="w-full h-full object-contain"
-                onError={(e) => {
-                  e.target.onerror = null;
-                  e.target.src = 'https://via.placeholder.com/150?text=Scan+Image';
-                }}
+                onError={() => setImageFailed(true)}
               />
             ) : (
               <span className="material-symbols-outlined text-slate-200 text-3xl sm:text-4xl">inventory_2</span>
@@ -245,10 +270,10 @@ const AnalysisReport = () => {
               <div className="space-y-1 sm:space-y-2">
                 <div className="flex justify-between items-center text-[11px] sm:text-sm font-bold">
                   <span className="text-slate-500 font-medium italic">Confidence:</span>
-                  <span className="text-emerald-600 italic tracking-tighter text-xs sm:text-[16px]">{confidenceScore}%</span>
+                  <span className="text-emerald-600 italic tracking-tighter text-xs sm:text-[16px]">{Math.min(100, Math.max(0, Number(confidenceScore) || 0))}%</span>
                 </div>
                 <div className="h-1.5 sm:h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${confidenceScore}%` }} />
+                  <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${Math.min(100, Math.max(0, Number(confidenceScore) || 0))}%` }} />
                 </div>
               </div>
             </div>
@@ -353,7 +378,11 @@ const AnalysisReport = () => {
               <p className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
                 {marketingClaims[0]?.claim ? `"${marketingClaims[0].claim}"` : 'Analyzing Brand Positioning...'}
               </p>
-              <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black text-white uppercase tracking-tighter ${marketingClaims[0]?.verdict === 'True' ? 'bg-emerald-500' : 'bg-red-500'}`}>
+              <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black text-white uppercase tracking-tighter ${
+                !marketingClaims[0] ? 'bg-slate-400' :
+                marketingClaims[0]?.verdict === 'True' ? 'bg-emerald-500' :
+                String(marketingClaims[0]?.verdictLabel || '').toUpperCase().includes('MISLEADING') ? 'bg-amber-500' : 'bg-red-500'
+              }`}>
                 <span className="material-symbols-outlined text-[14px]">
                   {marketingClaims[0]?.verdict === 'True' ? 'verified' : 'warning'}
                 </span>
@@ -419,8 +448,18 @@ const AnalysisReport = () => {
                 </div>
               ))}
             </div>
-            <button className="mt-8 w-full py-4 bg-emerald-500 text-white rounded-xl text-[11px] font-black uppercase tracking-wider shadow-lg shadow-emerald-500/20 active:scale-95 transition-all">
-              FINAL VERDICT: {overallVerdict === 'safe' ? 'SAFE TO CONSUME' : 'LIMIT USAGE'}
+            <button className={`mt-8 w-full py-4 text-white rounded-xl text-[11px] font-black uppercase tracking-wider shadow-lg active:scale-95 transition-all ${
+              String(overallVerdict || '').toLowerCase() === 'safe' ? 'bg-emerald-500 shadow-emerald-500/20' :
+              String(overallVerdict || '').toLowerCase() === 'avoid' ? 'bg-red-500 shadow-red-500/20' :
+              String(overallVerdict || '').toLowerCase() === 'n/a' ? 'bg-slate-500 shadow-slate-500/20' :
+              'bg-amber-500 shadow-amber-500/20'
+            }`}>
+              FINAL VERDICT: {
+                String(overallVerdict || '').toLowerCase() === 'safe' ? 'SAFE TO CONSUME' :
+                String(overallVerdict || '').toLowerCase() === 'avoid' ? 'AVOID CONSUMPTION' :
+                String(overallVerdict || '').toLowerCase() === 'n/a' ? 'NON-FOOD ITEM' :
+                'LIMIT USAGE'
+              }
             </button>
           </div>
         </div>

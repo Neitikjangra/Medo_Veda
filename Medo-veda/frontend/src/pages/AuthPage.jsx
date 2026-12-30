@@ -243,7 +243,7 @@ const AuthPage = () => {
         >
           <div className="mb-10 md:mb-14">
             <h2 className="text-3xl md:text-5xl font-black text-[#141d1c] tracking-tighter mb-4 leading-none text-center md:text-left">
-              {isLogin ? "Medical ID Login." : "Welcome Back"}
+              {isLogin ? "Medical ID Login." : "Create Account."}
             </h2>
             <p className="text-[#3e4946] text-xs md:text-sm font-medium tracking-tight opacity-70 text-center md:text-left">
               {isLogin ? "Secure access to clinical evaluation pipelines." : "Initiating specialist accreditation procedure."}

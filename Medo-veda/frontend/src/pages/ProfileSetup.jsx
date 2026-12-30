@@ -37,7 +37,10 @@ const ProfileSetup = ({ isModal = false, onComplete }) => {
 
   useEffect(() => {
     const fetchProfile = async () => {
-      if (!user) return;
+      if (!user) {
+        setLoadingProfile(false);
+        return;
+      }
       try {
         const res = await axios.get(`${API_URL}/api/profile/${user.id}`);
         const p = res.data?.persona;
@@ -159,6 +162,7 @@ const ProfileSetup = ({ isModal = false, onComplete }) => {
     } catch (err) {
       console.error('Failed to save profile:', err);
       toast.error('Clinical handshake protocol failed.');
+    } finally {
       setSaving(false);
     }
   };
